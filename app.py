@@ -135,11 +135,12 @@ st.markdown(
     }
     .kpi-value {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 27px;
+        font-size: clamp(21px, 2.1vw, 26px);
         font-weight: 700;
         color: #F8FAFC;
-        line-height: 1.15;
+        line-height: 1.2;
         margin-bottom: 6px;
+        white-space: nowrap;
     }
     .kpi-value-emerald { color: #34D399; }
     .kpi-value-cyan { color: #38BDF8; }
@@ -186,21 +187,38 @@ st.markdown(
         padding: 18px 20px;
         margin-bottom: 14px;
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+        overflow: hidden;
+    }
+    .panel-card-compact {
+        background: rgba(17, 24, 39, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        overflow: hidden;
     }
     .panel-header {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
+        gap: 10px;
         margin-bottom: 12px;
         padding-bottom: 10px;
         border-bottom: 1px solid rgba(148, 163, 184, 0.12);
     }
     .panel-title {
-        font-size: 16px;
-        font-weight: 700;
-        color: #F1F5F9;
-        margin: 0;
-        white-space: nowrap;
+        font-size: 16.5px !important;
+        font-weight: 700 !important;
+        color: #F1F5F9 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 1.3 !important;
     }
     .panel-tag {
         font-size: 11px;
@@ -208,6 +226,7 @@ st.markdown(
         padding: 3px 10px;
         border-radius: 999px;
         white-space: nowrap;
+        flex-shrink: 0;
     }
     .chart-title {
         font-size: 15px;
@@ -612,7 +631,7 @@ with tab1:
             f"""
             <div class='panel-card'>
                 <div class='panel-header'>
-                    <h3 class='panel-title'>XGBoost Results</h3>
+                    <div class='panel-title'>XGBoost Results</div>
                     <span class='panel-tag tag-emerald'>Main Model</span>
                 </div>
                 <div class='mini-grid'>
@@ -635,7 +654,7 @@ with tab1:
             f"""
             <div class='panel-card'>
                 <div class='panel-header'>
-                    <h3 class='panel-title'>Random Forest Results</h3>
+                    <div class='panel-title'>Random Forest Results</div>
                     <span class='panel-tag tag-violet'>Comparison Model</span>
                 </div>
                 <div class='mini-grid'>
@@ -887,11 +906,9 @@ with tab3:
     with in_col:
         st.markdown(
             """
-            <div class='panel-card'>
-                <div class='panel-header'>
-                    <h3 class='panel-title'>Room Condition Inputs</h3>
-                    <span class='panel-tag tag-cyan'>Interactive Demo</span>
-                </div>
+            <div class='panel-card-compact'>
+                <div class='panel-title'>Room Condition Inputs</div>
+                <span class='panel-tag tag-cyan'>Interactive Demo</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -930,11 +947,9 @@ with tab3:
     with out_col:
         st.markdown(
             """
-            <div class='panel-card'>
-                <div class='panel-header'>
-                    <h3 class='panel-title'>Predicted Hourly Usage & Cost</h3>
-                    <span class='panel-tag tag-emerald'>Live AI Output</span>
-                </div>
+            <div class='panel-card-compact'>
+                <div class='panel-title'>Predicted Hourly Usage & Cost</div>
+                <span class='panel-tag tag-emerald'>Live AI Output</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -944,7 +959,7 @@ with tab3:
             st.markdown(
                 f"""
                 <div class='kpi-glass kpi-accent-emerald'>
-                    <div class='kpi-label'>XGBoost Prediction</div>
+                    <div class='kpi-label'>XGBoost (1 Hour)</div>
                     <div class='kpi-value kpi-value-emerald'>{pred_hr_xgb:.3f} kWh</div>
                     <div class='kpi-meta'>Cost: RM {pred_hr_xgb * tnb_tariff:.3f} / hour</div>
                 </div>
@@ -955,7 +970,7 @@ with tab3:
             st.markdown(
                 f"""
                 <div class='kpi-glass kpi-accent-violet'>
-                    <div class='kpi-label'>Random Forest Prediction</div>
+                    <div class='kpi-label'>Random Forest (1 Hour)</div>
                     <div class='kpi-value kpi-value-violet'>{pred_hr_rf:.3f} kWh</div>
                     <div class='kpi-meta'>Cost: RM {pred_hr_rf * tnb_tariff:.3f} / hour</div>
                 </div>
