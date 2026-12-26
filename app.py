@@ -686,73 +686,162 @@ with tab1:
     )
 
     # Clean Baseline vs Actual Chart (matches Thesis Figures 4.19 & 4.20)
-    ctrl_col1, ctrl_col2 = st.columns([1.2, 1])
+    ctrl_col1, ctrl_col2 = st.columns([1, 1.35])
     with ctrl_col1:
         chart_model = st.radio(
-            "Model to show in line chart:",
+            "Model to show in chart:",
             ["XGBoost", "Random Forest", "Both Models"],
             horizontal=True,
         )
     with ctrl_col2:
         view_mode = st.radio(
             "Chart view:",
-            ["Daily (Full November)", "Hourly (First 7 Days)"],
+            ["Daily Line (Full Nov)", "Weekly Bar (4 Weeks)", "Hourly Line (First 7 Days)"],
             horizontal=True,
         )
 
-    if view_mode == "Daily (Full November)":
-        plot_df = (
-            ecm_data.assign(Period=ecm_data["Timestamp"].dt.floor("D"))
-            .groupby("Period", as_index=False)[
-                ["Total_kWh_Used", "Predicted_Baseline_XGB", "Predicted_Baseline_RF"]
-            ]
-            .sum()
+    if view_mode == "Weekly Bar (4 Weeks)":
+        weekly_tmp = ecm_data.copy()
+        weekly_tmp["Week"] = pd.cut(
+            weekly_tmp["Timestamp"].dt.day,
+            bins=[0, 7, 14, 21, 31],
+            labels=["Week 1 (1–7 Nov)", "Week 2 (8–14 Nov)", "Week 3 (15–21 Nov)", "Week 4 (22–30 Nov)"],
         )
-        y_axis_title = "Daily Energy (kWh)"
-        chart_title = "Baseline vs Actual Usage (Daily — Full November)"
+        week_df = weekly_tmp.groupby("Week", observed=False, as_index=False)[
+            ["Total_kWh_Used", "Predicted_Baseline_XGB", "Predicted_Baseline_RF"]
+        ].sum()
+
+        fig_mv = go.Figure()
+        if chart_model in ("XGBoost", "Both Models"):
+            fig_mv.add_trace(
+                go.Bar(
+                    x=week_df["Week"].astype(str),
+                    y=week_df["Predicted_Baseline_XGB"],
+                    name="Predicted Baseline (XGBoost)",
+                    marker_color="#38BDF8",
+                    text=[f"{v:.1f}" for v in week_df["Predicted_Baseline_XGB"]],
+                    textposition="outside",
+                    cliponaxis=False,
+                )
+            )
+        if chart_model in ("Random Forest", "Both Models"):
+            fig_mv.add_trace(
+                go.Bar(
+                    x=week_df["Week"].astype(str),
+                    y=week_df["Predicted_Baseline_RF"],
+                    name="Predicted Baseline (Random Forest)",
+                    marker_color="#A78BFA",
+                    text=[f"{v:.1f}" for v in week_df["Predicted_Baseline_RF"]],
+                    textposition="outside",
+                    cliponaxis=False,
+                )
+            )
+        fig_mv.add_trace(
+            go.Bar(
+                x=week_df["Week"].astype(str),
+                y=week_df["Total_kWh_Used"],
+                name="Actual Usage (AC at 24°C)",
+                marker_color="#10B981",
+                text=[f"{v:.1f}" for v in week_df["Total_kWh_Used"]],
+                textposition="outside",
+                cliponaxis=False,
+            )
+        )
+        max_w = float(week_df[["Total_kWh_Used", "Predicted_Baseline_XGB", "Predicted_Baseline_RF"]].max().max())
+        fig_mv.update_layout(barmode="group")
+        fig_mv.update_yaxes(title="Weekly Energy (kWh)", range=[0, max_w * 1.24])
+        fig_mv.update_xaxes(title="")
+        st.markdown("<div class='chart-title'>Baseline vs Actual Usage (Weekly Comparison — November)</div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div style='color:#94A3B8; font-size:12.5px; margin:-2px 0 8px 2px;'>Comparing total weekly electricity if AC stayed at 20°C (Baseline) vs actual usage at 24°C.</div>",
+            unsafe_allow_html=True,
+        )
+        st.plotly_chart(
+            style_plotly(fig_mv, height=400, bottom_margin=78),
+            use_container_width=True,
+            config=PLOT_CONFIG,
+        )
     else:
-        plot_df = ecm_data.head(168).rename(columns={"Timestamp": "Period"})
-        y_axis_title = "Hourly Energy (kWh)"
-        chart_title = "Baseline vs Actual Usage (Hourly — First 7 Days of November)"
-
-    fig_mv = go.Figure()
-    if chart_model in ("XGBoost", "Both Models"):
-        fig_mv.add_trace(
-            go.Scatter(
-                x=plot_df["Period"],
-                y=plot_df["Predicted_Baseline_XGB"],
-                name="Predicted Baseline (XGBoost)",
-                mode="lines",
-                line=dict(color="#38BDF8", width=2.5),
+        if view_mode == "Daily Line (Full Nov)":
+            plot_df = (
+                ecm_data.assign(Period=ecm_data["Timestamp"].dt.floor("D"))
+                .groupby("Period", as_index=False)[
+                    ["Total_kWh_Used", "Predicted_Baseline_XGB", "Predicted_Baseline_RF"]
+                ]
+                .sum()
             )
-        )
-    if chart_model in ("Random Forest", "Both Models"):
-        fig_mv.add_trace(
-            go.Scatter(
-                x=plot_df["Period"],
-                y=plot_df["Predicted_Baseline_RF"],
-                name="Predicted Baseline (Random Forest)",
-                mode="lines",
-                line=dict(color="#A78BFA", width=2.4, dash="dot" if chart_model == "Both Models" else "solid"),
-            )
-        )
+            y_axis_title = "Daily Energy (kWh)"
+            chart_title = "Baseline vs Actual Usage (Daily — Full November)"
+        else:
+            plot_df = ecm_data.head(168).rename(columns={"Timestamp": "Period"})
+            y_axis_title = "Hourly Energy (kWh)"
+            chart_title = "Baseline vs Actual Usage (Hourly — First 7 Days of November)"
 
-    fig_mv.add_trace(
-        go.Scatter(
-            x=plot_df["Period"],
-            y=plot_df["Total_kWh_Used"],
-            name="Actual Usage (AC at 24°C)",
-            mode="lines",
-            line=dict(color="#10B981", width=2.6),
+        fig_mv = go.Figure()
+        if chart_model == "Random Forest":
+            fig_mv.add_trace(
+                go.Scatter(
+                    x=plot_df["Period"],
+                    y=plot_df["Predicted_Baseline_RF"],
+                    name="Predicted Baseline (RF, 20°C)",
+                    mode="lines",
+                    line=dict(color="#A78BFA", width=2.4, dash="dash"),
+                )
+            )
+            fig_mv.add_trace(
+                go.Scatter(
+                    x=plot_df["Period"],
+                    y=plot_df["Total_kWh_Used"],
+                    name="Actual Usage (24°C) — Shaded = Saved",
+                    mode="lines",
+                    line=dict(color="#10B981", width=2.6),
+                    fill="tonexty",
+                    fillcolor="rgba(16, 185, 129, 0.22)",
+                )
+            )
+        else:
+            fig_mv.add_trace(
+                go.Scatter(
+                    x=plot_df["Period"],
+                    y=plot_df["Predicted_Baseline_XGB"],
+                    name="Predicted Baseline (XGB, 20°C)",
+                    mode="lines",
+                    line=dict(color="#38BDF8", width=2.4, dash="dash"),
+                )
+            )
+            fig_mv.add_trace(
+                go.Scatter(
+                    x=plot_df["Period"],
+                    y=plot_df["Total_kWh_Used"],
+                    name="Actual Usage (24°C) — Shaded = Saved",
+                    mode="lines",
+                    line=dict(color="#10B981", width=2.6),
+                    fill="tonexty",
+                    fillcolor="rgba(16, 185, 129, 0.22)",
+                )
+            )
+            if chart_model == "Both Models":
+                fig_mv.add_trace(
+                    go.Scatter(
+                        x=plot_df["Period"],
+                        y=plot_df["Predicted_Baseline_RF"],
+                        name="Predicted Baseline (RF, 20°C)",
+                        mode="lines",
+                        line=dict(color="#A78BFA", width=2.0, dash="dot"),
+                    )
+                )
+
+        fig_mv.update_yaxes(title=y_axis_title)
+        st.markdown(f"<div class='chart-title'>{chart_title}</div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div style='color:#94A3B8; font-size:12.5px; margin:-2px 0 8px 2px;'>Dashed line = Predicted Baseline (AC at 20°C) &nbsp;·&nbsp; Solid green line = Actual Usage (AC at 24°C) &nbsp;·&nbsp; Shaded green area = Energy Saved</div>",
+            unsafe_allow_html=True,
         )
-    )
-    fig_mv.update_yaxes(title=y_axis_title)
-    st.markdown(f"<div class='chart-title'>{chart_title}</div>", unsafe_allow_html=True)
-    st.plotly_chart(
-        style_plotly(fig_mv, height=410, bottom_margin=72),
-        use_container_width=True,
-        config=PLOT_CONFIG,
-    )
+        st.plotly_chart(
+            style_plotly(fig_mv, height=410, bottom_margin=78),
+            use_container_width=True,
+            config=PLOT_CONFIG,
+        )
 
     # Simple Bar Chart comparing total Baseline vs Actual
     comp_df = pd.DataFrame(
