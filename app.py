@@ -200,12 +200,20 @@ st.markdown(
         font-weight: 700;
         color: #F1F5F9;
         margin: 0;
+        white-space: nowrap;
     }
     .panel-tag {
         font-size: 11px;
         font-weight: 600;
         padding: 3px 10px;
         border-radius: 999px;
+        white-space: nowrap;
+    }
+    .chart-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: #F1F5F9;
+        margin: 12px 0 4px 2px;
     }
     .tag-emerald { background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35); }
     .tag-violet { background: rgba(167, 139, 250, 0.16); color: #C4B5FD; border: 1px solid rgba(167, 139, 250, 0.35); }
@@ -396,28 +404,40 @@ savings_rf = total_baseline_rf - total_actual
 savings_pct_rf = (savings_rf / total_baseline_rf) * 100
 
 
-def style_plotly(fig, height=380, title=None, hovermode="x unified"):
+def style_plotly(fig, height=380, hovermode="x unified", bottom_margin=82, legend_y=-0.25):
     fig.update_layout(
-        title=dict(text=title, font=dict(size=15, color="#F1F5F9")) if title else None,
+        title=None,
         height=height,
         paper_bgcolor="rgba(17, 24, 39, 0.0)",
         plot_bgcolor="rgba(15, 23, 42, 0.65)",
         font=dict(family="Inter, sans-serif", color="#CBD5E1", size=12),
-        margin=dict(l=18, r=18, t=48 if title else 24, b=18),
+        margin=dict(l=16, r=28, t=22, b=bottom_margin),
         legend=dict(
+            title_text="",
             orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1,
+            yanchor="top",
+            y=legend_y,
+            xanchor="center",
+            x=0.5,
             bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#E2E8F0"),
+            font=dict(color="#E2E8F0", size=12),
         ),
-        xaxis=dict(gridcolor="rgba(148, 163, 184, 0.12)", zerolinecolor="rgba(148, 163, 184, 0.2)"),
-        yaxis=dict(gridcolor="rgba(148, 163, 184, 0.12)", zerolinecolor="rgba(148, 163, 184, 0.2)"),
+        xaxis=dict(
+            gridcolor="rgba(148, 163, 184, 0.12)",
+            zerolinecolor="rgba(148, 163, 184, 0.2)",
+            automargin=True,
+        ),
+        yaxis=dict(
+            gridcolor="rgba(148, 163, 184, 0.12)",
+            zerolinecolor="rgba(148, 163, 184, 0.2)",
+            automargin=True,
+        ),
         hovermode=hovermode,
     )
     return fig
+
+
+PLOT_CONFIG = {"displaylogo": False}
 
 
 # ==========================================
@@ -592,8 +612,8 @@ with tab1:
             f"""
             <div class='panel-card'>
                 <div class='panel-header'>
-                    <h3 class='panel-title'>XGBoost Model Results</h3>
-                    <span class='panel-tag tag-emerald'>Main M&V Model</span>
+                    <h3 class='panel-title'>XGBoost Results</h3>
+                    <span class='panel-tag tag-emerald'>Main Model</span>
                 </div>
                 <div class='mini-grid'>
                     <div class='mini-box'><div class='lbl'>Baseline</div><div class='val' style='color:#38BDF8;'>{total_baseline_xgb:.2f} kWh</div></div>
@@ -615,8 +635,8 @@ with tab1:
             f"""
             <div class='panel-card'>
                 <div class='panel-header'>
-                    <h3 class='panel-title'>Random Forest Model Results</h3>
-                    <span class='panel-tag tag-violet'>Comparison M&V Model</span>
+                    <h3 class='panel-title'>Random Forest Results</h3>
+                    <span class='panel-tag tag-violet'>Comparison Model</span>
                 </div>
                 <div class='mini-grid'>
                     <div class='mini-box'><div class='lbl'>Baseline</div><div class='val' style='color:#C4B5FD;'>{total_baseline_rf:.2f} kWh</div></div>
@@ -708,7 +728,12 @@ with tab1:
         )
     )
     fig_mv.update_yaxes(title=y_axis_title)
-    st.plotly_chart(style_plotly(fig_mv, height=400, title=chart_title), use_container_width=True)
+    st.markdown(f"<div class='chart-title'>{chart_title}</div>", unsafe_allow_html=True)
+    st.plotly_chart(
+        style_plotly(fig_mv, height=410, bottom_margin=72),
+        use_container_width=True,
+        config=PLOT_CONFIG,
+    )
 
     # Simple Bar Chart comparing total Baseline vs Actual
     comp_df = pd.DataFrame(
@@ -730,11 +755,14 @@ with tab1:
             "Actual Usage (24°C)": "#10B981",
         },
     )
-    fig_bar.update_traces(textposition="outside")
-    fig_bar.update_yaxes(range=[0, max(total_baseline_xgb, total_baseline_rf) * 1.18])
+    fig_bar.update_traces(textposition="outside", cliponaxis=False)
+    fig_bar.update_yaxes(range=[0, max(total_baseline_xgb, total_baseline_rf) * 1.24])
+    fig_bar.update_xaxes(title="")
+    st.markdown("<div class='chart-title'>Total November Energy: Baseline vs Actual (kWh)</div>", unsafe_allow_html=True)
     st.plotly_chart(
-        style_plotly(fig_bar, height=330, title="Total November Energy: Baseline vs Actual (kWh)"),
+        style_plotly(fig_bar, height=360, bottom_margin=72),
         use_container_width=True,
+        config=PLOT_CONFIG,
     )
 
 # ------------------------------------------
@@ -762,26 +790,37 @@ with tab2:
         unsafe_allow_html=True,
     )
 
-    m1, m2 = st.columns([1.1, 1])
+    m1, m2 = st.columns([1.08, 1])
     with m1:
+        r2_plot_df = benchmark_df.sort_values("R² Score", ascending=True).copy()
+        r2_plot_df["Role"] = r2_plot_df["Used for Final M&V?"].map(
+            {
+                "Yes (Main Model)": "Main Model",
+                "Yes (Comparison)": "Comparison",
+                "No (Benchmark)": "Benchmark",
+            }
+        )
         fig_r2 = px.bar(
-            benchmark_df.sort_values("R² Score", ascending=True),
+            r2_plot_df,
             x="R² Score",
             y="Model",
             orientation="h",
             text_auto=".4f",
-            color="Used for Final M&V?",
+            color="Role",
             color_discrete_map={
-                "Yes (Main Model)": "#10B981",
-                "Yes (Comparison)": "#A78BFA",
-                "No (Benchmark)": "#475569",
+                "Main Model": "#10B981",
+                "Comparison": "#A78BFA",
+                "Benchmark": "#475569",
             },
         )
-        fig_r2.update_traces(textposition="outside")
-        fig_r2.update_xaxes(range=[0.78, 0.94])
+        fig_r2.update_traces(textposition="outside", cliponaxis=False)
+        fig_r2.update_xaxes(title="R² Score", range=[0.78, 0.945])
+        fig_r2.update_yaxes(title="")
+        st.markdown("<div class='chart-title'>Accuracy of All 5 Models (R² Score — Higher is Better)</div>", unsafe_allow_html=True)
         st.plotly_chart(
-            style_plotly(fig_r2, height=340, title="Accuracy of All 5 Models (R² Score — Higher is Better)", hovermode="y unified"),
+            style_plotly(fig_r2, height=370, hovermode="y unified", bottom_margin=78),
             use_container_width=True,
+            config=PLOT_CONFIG,
         )
 
     with m2:
@@ -803,6 +842,7 @@ with tab2:
                 marker_color="#10B981",
                 text=[f"{v:.1f}%" for v in imp_df["XGBoost (%)"]],
                 textposition="outside",
+                cliponaxis=False,
             )
         )
         fig_imp.add_trace(
@@ -814,13 +854,17 @@ with tab2:
                 marker_color="#A78BFA",
                 text=[f"{v:.1f}%" for v in imp_df["Random Forest (%)"]],
                 textposition="outside",
+                cliponaxis=False,
             )
         )
         fig_imp.update_layout(barmode="group")
-        fig_imp.update_xaxes(title="Importance (%)", range=[0, 112])
+        fig_imp.update_xaxes(title="Importance (%)", range=[0, 118])
+        fig_imp.update_yaxes(title="")
+        st.markdown("<div class='chart-title'>What Affects Energy Usage Most? (Feature Importance)</div>", unsafe_allow_html=True)
         st.plotly_chart(
-            style_plotly(fig_imp, height=340, title="What Affects Energy Usage Most? (Feature Importance)", hovermode="y unified"),
+            style_plotly(fig_imp, height=370, hovermode="y unified", bottom_margin=78),
             use_container_width=True,
+            config=PLOT_CONFIG,
         )
 
     st.markdown("#### 📋 5-Model Test Results Table (FYP Table 4.11)")
